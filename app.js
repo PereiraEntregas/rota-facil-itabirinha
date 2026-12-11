@@ -10,35 +10,28 @@ function detectCarrier(text){
  return "Não identificada";
 }
 function extractLabelFields(text){
- const raw=String(text||"").replace(/\r/g,"\n");
- const lines=raw.split(/\n+/).map(v=>v.replace(/[|]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
+ const lines=String(text||"").replace(/\r\n?/g,"\n").split("\n").map(v=>v.trim()).filter(Boolean);
  const norm=v=>normalize(v).replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim();
  const isStreet=v=>/\b(RUA|AVENIDA|AV|TRAVESSA|ALAMEDA|RODOVIA|ESTRADA|PRACA)\b/.test(norm(v));
  const isMeta=v=>/\b(ORDER ID|PEDIDO|RASTREIO|TRACKING|REMETENTE|REMITENTE)\b/.test(norm(v));
- const usable=v=>{const n=norm(v);return v.length>=5&&!/^(DESTINATARIO|ID|PEDIDO|CEP|BAIRRO|NOME)$/.test(n)&&!/^[A-Z0-9]{1,4}$/.test(n);};
+ const isNoise=v=>{const n=norm(v);return !n||n.length<3||/^(DESTINATARIO|ID|PEDIDO|CEP|BAIRRO|NOME)$/.test(n)||/^[A-Z0-9]{1,4}$/.test(n);};
  let name="",address=[];
- // Busca o rótulo no texto normalizado para tolerar acentos e ruído em volta.
  const d=lines.findIndex(v=>norm(v).includes("DESTINATARIO"));
  if(d>=0){
-   const same=lines[d].replace(/.*DESTINAT.RIO/i,"").trim();
-   if(usable(same)&&!isStreet(same))name=same;
-   for(let k=d+1;k<Math.min(lines.length,d+8);k++){
-     const v=lines[k];
+   for(let k=d+1;k<Math.min(lines.length,d+7);k++){
+     const v=lines[k].replace(/^[^A-Za-zÀ-ÿ0-9]+/,"").trim();
      if(isMeta(v))break;
-     if(!name&&usable(v)&&!isStreet(v)&&!/^BAIRRO|^CEP/i.test(v))name=v;
+     if(!name&&!isNoise(v)&&!isStreet(v)&&!/^BAIRRO|^CEP/i.test(v))name=v;
    }
  }
- // Localiza rua de forma independente do bloco do destinatário.
  const st=lines.findIndex(isStreet);
  if(st>=0){
-   for(let k=st;k<Math.min(lines.length,st+8);k++){
-     const v=lines[k];
+   for(let k=st;k<Math.min(lines.length,st+10);k++){
+     const v=lines[k].replace(/^[^A-Za-zÀ-ÿ0-9]+/,"").trim();
      if(isMeta(v))break;
-     if(usable(v)||isStreet(v))address.push(v);
-     if(k>st&&/^(ID|PEDIDO|CEP)\b/i.test(norm(v)))break;
+     if(v&&!/^ID\b/i.test(norm(v)))address.push(v);
    }
  }
- // Complementos que podem aparecer depois de uma linha separada.
  for(const v of lines){
    if(/^BAIRRO\s*:/i.test(v)||/^CEP\s*:/i.test(v)||/\bITABIRINHA\b|\bMG\b/.test(norm(v))){
      if(!address.some(x=>norm(x)===norm(v)))address.push(v);
@@ -47,10 +40,12 @@ function extractLabelFields(text){
  address=address.filter((v,k,arr)=>arr.findIndex(x=>norm(x)===norm(v))===k&&!isMeta(v));
  return {name,address:address.join(", ")};
 }
+
 function fillFieldsFromOCR(text){
  const data=extractLabelFields(text);let filled=[];
  if(data.name&&!$("recipient").value.trim()){$("recipient").value=data.name;filled.push("destinatário");}
  if(data.address&&!$("address").value.trim()){$("address").value=data.address;filled.push("endereço");}
+ $("ocrStatus").textContent="Diagnóstico da leitura — nome: "+(data.name||"[não identificado]")+" | endereço: "+(data.address||"[não identificado]");
  return {data,filled};
 }
 function updateCarrierDetection(){
