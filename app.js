@@ -10,46 +10,41 @@ function detectCarrier(text){
  return "Não identificada";
 }
 function extractLabelFields(text){
- const lines=(text||"").replace(/\r/g,"\n").split(/\n+/).map(x=>x.replace(/[|]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
- const norm=x=>normalize(x).replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim();
- const clean=x=>x.replace(/^[^A-Za-zÀ-ÿ0-9]+/,"").replace(/\s+/g," ").trim();
- const isStreet=x=>/\b(RUA|AVENIDA|AV|TRAVESSA|ALAMEDA|RODOVIA|ESTRADA|PRACA)\b/.test(norm(x));
- const isMeta=x=>/\b(ORDER ID|PEDIDO|RASTREIO|TRACKING|REMETENTE|REMITENTE)\b/.test(norm(x));
- const isJunkName=x=>{const n=norm(x);return x.length<7||/^(ES|E|B|NOME|ID|DESTINATARIO|DESTINATARIO ES B)$/.test(n)||/^(CEP|BAIRRO)\b/.test(n)||/^[A-Z0-9]{1,5}$/.test(n)};
+ const raw=String(text||"").replace(/\r/g,"\n");
+ const lines=raw.split(/\n+/).map(v=>v.replace(/[|]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
+ const norm=v=>normalize(v).replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim();
+ const isStreet=v=>/\b(RUA|AVENIDA|AV|TRAVESSA|ALAMEDA|RODOVIA|ESTRADA|PRACA)\b/.test(norm(v));
+ const isMeta=v=>/\b(ORDER ID|PEDIDO|RASTREIO|TRACKING|REMETENTE|REMITENTE)\b/.test(norm(v));
+ const usable=v=>{const n=norm(v);return v.length>=5&&!/^(DESTINATARIO|ID|PEDIDO|CEP|BAIRRO|NOME)$/.test(n)&&!/^[A-Z0-9]{1,4}$/.test(n);};
  let name="",address=[];
- const d=lines.findIndex(x=>/DESTINAT.RIO/.test(norm(x)));
+ // Busca o rótulo no texto normalizado para tolerar acentos e ruído em volta.
+ const d=lines.findIndex(v=>norm(v).includes("DESTINATARIO"));
  if(d>=0){
-   const inline=clean(lines[d].replace(/.*DESTINAT.RIO/i,""));
-   if(!isJunkName(inline)&&!isStreet(inline))name=inline;
-   // O nome costuma estar imediatamente abaixo do rótulo; ignora fragmentos curtos do OCR.
-   if(!name){
-     for(let k=d+1;k<Math.min(lines.length,d+7);k++){
-       const x=clean(lines[k]);
-       if(isMeta(x))break;
-       if(!isJunkName(x)&&!isStreet(x)){name=x;break;}
-     }
-   }
-   for(let k=d+1;k<Math.min(lines.length,d+14);k++){
-     const x=clean(lines[k]);
-     if(isMeta(x))break;
-     if(isStreet(x)||/^BAIRRO\s*:/i.test(x)||/^CEP\s*:/i.test(x)||/\bITABIRINHA\b|\bMG\b/.test(norm(x)))address.push(x);
+   const same=lines[d].replace(/.*DESTINAT.RIO/i,"").trim();
+   if(usable(same)&&!isStreet(same))name=same;
+   for(let k=d+1;k<Math.min(lines.length,d+8);k++){
+     const v=lines[k];
+     if(isMeta(v))break;
+     if(!name&&usable(v)&&!isStreet(v)&&!/^BAIRRO|^CEP/i.test(v))name=v;
    }
  }
- if(!address.length){
-   const st=lines.findIndex(isStreet);
-   if(st>=0)for(let k=st;k<Math.min(lines.length,st+8);k++){
-     const x=clean(lines[k]);if(isMeta(x))break;
-     if(x.length>2&&!/^ID\b/.test(norm(x)))address.push(x);
+ // Localiza rua de forma independente do bloco do destinatário.
+ const st=lines.findIndex(isStreet);
+ if(st>=0){
+   for(let k=st;k<Math.min(lines.length,st+8);k++){
+     const v=lines[k];
+     if(isMeta(v))break;
+     if(usable(v)||isStreet(v))address.push(v);
+     if(k>st&&/^(ID|PEDIDO|CEP)\b/i.test(norm(v)))break;
    }
  }
- if(!name){
-   const order=lines.findIndex(x=>/ORDER\s*ID/.test(norm(x)));
-   if(order>=0)for(let k=order+1;k<Math.min(lines.length,order+8);k++){
-     const x=clean(lines[k]);if(isMeta(x))break;
-     if(!isJunkName(x)&&!isStreet(x)){name=x;break;}
+ // Complementos que podem aparecer depois de uma linha separada.
+ for(const v of lines){
+   if(/^BAIRRO\s*:/i.test(v)||/^CEP\s*:/i.test(v)||/\bITABIRINHA\b|\bMG\b/.test(norm(v))){
+     if(!address.some(x=>norm(x)===norm(v)))address.push(v);
    }
  }
- address=address.filter((x,k,arr)=>arr.findIndex(y=>norm(y)===norm(x))===k&&!/^ID\b/.test(norm(x)));
+ address=address.filter((v,k,arr)=>arr.findIndex(x=>norm(x)===norm(v))===k&&!isMeta(v));
  return {name,address:address.join(", ")};
 }
 function fillFieldsFromOCR(text){
