@@ -1,0 +1,9 @@
+{
+  "name": "Rota Fácil",
+  "short_name": "Rota Fácil",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f6f4",
+  "theme_color": "#10251f",
+  "lang": "pt-BR"
+}

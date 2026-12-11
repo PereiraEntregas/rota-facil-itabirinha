@@ -1,0 +1,23 @@
+ROTA FÁCIL — PROTÓTIPO 0.2
+
+Novo nesta versão:
+- Captura/seleção de foto da etiqueta pelo iPhone.
+- Prévia da foto.
+- Leitura experimental de texto (OCR) em português usando Tesseract.js.
+- Campo para revisar o texto extraído e conferir o endereço.
+- Cadastro continua local e funciona sem internet.
+
+Limitação importante:
+- O OCR desta versão carrega a biblioteca e o modelo de português pela internet. Portanto, a leitura automática ainda NÃO é offline.
+- O OCR é uma extração de texto, não identifica com segurança sozinho qual linha é o endereço do destinatário. O usuário deve conferir nome e endereço antes de salvar.
+- A foto é processada na sessão e não fica guardada como imagem no histórico.
+
+Próxima etapa técnica:
+- Empacotar Tesseract.js, WebAssembly e o modelo por.tessdata localmente e validar cache offline no Safari/iOS.
+- Depois, integrar geocodificação/mapa offline e otimização de rota.
+
+Instalação PWA:
+1. Hospedar os arquivos em HTTPS.
+2. Abrir no Safari do iPhone.
+3. Compartilhar > Adicionar à Tela de Início.
+4. Abrir uma vez conectado para carregar os arquivos.

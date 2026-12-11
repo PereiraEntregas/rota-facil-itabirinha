@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10251f"><link rel="manifest" href="manifest.webmanifest">
+<title>Rota Fácil</title>
+<style>
+:root{--bg:#f3f6f4;--ink:#17231d;--muted:#68766e;--green:#176b4b;--line:#dce5df;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#10251f;color:white;padding:22px 18px 18px}header small{color:#b9d1c4}h1{font-size:25px;margin:0 0 4px}.wrap{max-width:720px;margin:auto;padding:16px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}.stat{background:#1c392f;border-radius:12px;padding:11px}.stat b{display:block;font-size:23px}.stat span{font-size:12px;color:#c3d5cc}
+.card{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 13px;box-shadow:0 2px 8px #10251f08}
+h2{font-size:17px;margin:0 0 12px}label{display:block;font-size:13px;font-weight:650;margin:11px 0 6px}
+input,textarea{width:100%;border:1px solid #cbd8d0;border-radius:10px;padding:12px;font:inherit;background:white;color:var(--ink)}
+button{border:0;border-radius:11px;padding:13px 15px;font-weight:700;font-size:15px;cursor:pointer}
+.primary{background:var(--green);color:white;width:100%;margin-top:12px}.secondary{background:#e8f1eb;color:#14583e}.danger{background:#fff0ee;color:#a33b2c}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.hint{font-size:12px;color:var(--muted);line-height:1.45}
+.stop{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:9px;background:#fff}.stop.done{opacity:.55}.stop strong{display:block}.stop small{color:var(--muted)}
+.actions{display:flex;gap:7px;margin-top:9px}.actions button{padding:9px 10px;font-size:13px}
+.badge{font-size:11px;background:#e8f1eb;color:#14583e;border-radius:30px;padding:4px 8px}
+#empty{text-align:center;padding:20px;color:var(--muted)}#preview{display:none;width:100%;max-height:260px;object-fit:contain;border-radius:10px;background:#edf1ee;margin-top:10px}
+.status{padding:10px;border-radius:10px;background:#f0f5f1;color:#355445;font-size:12px;line-height:1.4;margin-top:9px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:12px 0 30px}
+</style>
+</head>
+<body>
+<header><h1>Rota Fácil</h1><small>Entregas • Itabirinha/MG</small>
+<div class="stats"><div class="stat"><b id="total">0</b><span>Pacotes</span></div><div class="stat"><b id="pending">0</b><span>Pendentes</span></div><div class="stat"><b id="delivered">0</b><span>Entregues</span></div></div></header>
+<main class="wrap">
+<section class="card">
+<h2>1. Fotografar etiqueta</h2>
+<label for="photo">Tire uma foto ou escolha uma imagem</label>
+<input id="photo" type="file" accept="image/*" capture="environment">
+<img id="preview" alt="Prévia da etiqueta">
+<button class="secondary" id="ocr" style="width:100%;margin-top:10px" disabled> Ler texto da etiqueta</button>
+<div id="ocrStatus" class="status">Escolha uma foto nítida, com a etiqueta inteira visível. Confira sempre o resultado antes de cadastrar.</div>
+<label for="raw">Texto reconhecido (pode corrigir)</label>
+<textarea id="raw" rows="5" placeholder="O texto extraído da etiqueta aparecerá aqui. Se o OCR não estiver disponível, você pode digitar ou colar o texto."></textarea>
+</section>
+<section class="card">
+<h2>2. Conferir destinatário</h2>
+<label for="recipient">Nome do destinatário</label><input id="recipient" placeholder="Nome que aparece na etiqueta">
+<label for="address">Endereço completo do destinatário</label><textarea id="address" rows="2" placeholder="Rua, número, bairro, Itabirinha/MG"></textarea>
+<label for="note">Referência (opcional)</label><input id="note" placeholder="Casa azul, perto da praça...">
+<button class="primary" id="add">＋ Confirmar e adicionar pacote</button>
+<p class="hint">O sistema não cadastra automaticamente um endereço sem sua conferência. Remetente, unidade logística e endereço de devolução não devem ser confundidos com o destinatário.</p>
+</section>
+<section class="card">
+<div class="row"><h2 style="margin:0">Ponto de partida</h2><span class="badge">Padrão</span></div>
+<p style="font-size:14px;margin:9px 0 0">Rua Rita Raimundo de Caxias, N71 – Vila Nova, Itabirinha/MG</p>
+</section>
+<section class="card">
+<div class="row"><h2 style="margin:0">Pacotes cadastrados</h2><button class="secondary" id="export" style="flex:0 0 auto">Exportar</button></div>
+<div id="list"><div id="empty">Nenhum pacote cadastrado ainda.</div></div>
+</section>
+<section class="card"><h2>Estado do sistema</h2><div class="status">Cadastro e lista funcionam localmente. Nesta versão, o OCR usa uma biblioteca carregada pela internet; portanto, a leitura automática ainda não funciona sem conexão. A próxima integração será empacotar o OCR e o modelo português para uso offline.</div></section>
+<footer>Rota Fácil • Protótipo 0.2</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="app.js"></script>
+</body></html>
