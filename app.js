@@ -9,6 +9,43 @@ function detectCarrier(text){
  if(/TOTAL\s*EXPRESS|TOTAL\s*EXPR[E3]SS/.test(t))return "Total Express";
  return "Não identificada";
 }
+function extractLabelFields(text){
+ const lines=(text||"").split(/\\r?\\n/).map(x=>x.replace(/[|]/g," ").replace(/\\s+/g," ").trim()).filter(Boolean);
+ const clean=x=>x.replace(/^(DESTINATARIO|DESTINATÁRIO|NOME)\\s*:?\\s*/i,"").trim();
+ const isNoise=x=>/^(ORDER ID|REMETENTE|REMITENTE|CEP|BRASIL|BRAZIL|LOGGI|IMILE|TOTAL EXPRESS|AMAZON|TIKTOK SHOP|EXP|PED|VOL|TP|D2D|GIG[0-9]|A[0-9]|35280|\\d{5}[- ]?\\d{3}|[A-Z0-9]{8,})/i.test(x)||/^[\\W\\d_]+$/.test(x)||x.length<4;
+ let name="",address=[];
+ const explicit=lines.findIndex(x=>/^DESTINATARIO\\s*:/i.test(x)||/^DESTINATÁRIO\\s*:/i.test(x));
+ if(explicit>=0){
+  const first=clean(lines[explicit]);if(first.length>3)name=first;
+  else if(lines[explicit+1]&&!isNoise(lines[explicit+1]))name=lines[explicit+1];
+  const start=first.length>3?explicit+1:explicit+2;
+  for(let i=start;i<Math.min(lines.length,start+6);i++){if(/^(REMETENTE|REMITENTE)/i.test(lines[i]))break;if(!isNoise(lines[i]))address.push(lines[i]);}
+ }else{
+  let order=lines.findIndex(x=>/ORDER\\s*ID/i.test(x));
+  if(order>=0){
+   for(let i=order+1;i<Math.min(lines.length,order+5);i++){
+    if(!name&&!isNoise(lines[i])&&!/AV |RUA |R\\. |ALAMEDA|TRAVESSA/i.test(lines[i])){name=lines[i];continue;}
+    if(/AV |AVENIDA|RUA |R\\. |ALAMEDA|TRAVESSA|RODOVIA|ESTRADA|CEP|ITABIRINHA|MG\\b|CENTRO|BAIRRO/i.test(lines[i])||address.length){if(!isNoise(lines[i]))address.push(lines[i]);}
+   }
+  }
+ }
+ if(!name){
+  const ix=lines.findIndex(x=>/^(TO|PARA|DEST)\\s*:/i.test(x));
+  if(ix>=0&&lines[ix+1]&&!isNoise(lines[ix+1]))name=lines[ix+1];
+ }
+ address=address.filter((x,i,a)=>a.indexOf(x)===i&&!/^DESTINATARIO/i.test(x));
+ if(address.length){
+  const combined=address.join(", ").replace(/\\s*,\\s*/g,", ");
+  return {name,address:combined};
+ }
+ return {name,address:""};
+}
+function fillFieldsFromOCR(text){
+ const data=extractLabelFields(text);let filled=[];
+ if(data.name&&!$("recipient").value.trim()){$("recipient").value=data.name;filled.push("destinatário");}
+ if(data.address&&!$("address").value.trim()){$("address").value=data.address;filled.push("endereço");}
+ return {data,filled};
+}
 function updateCarrierDetection(){
  const carrier=detectCarrier($("raw").value);
  $("carrier").value=carrier;
@@ -64,9 +101,9 @@ $("ocr").onclick=async()=>{
    }
   }
   if(best){
-   $("raw").value=best.text;updateCarrierDetection();
+   $("raw").value=best.text;updateCarrierDetection();const parsed=fillFieldsFromOCR(best.text);
    if(best.confidence<40||best.text.length<25)$("ocrStatus").textContent="Leitura fraca ("+Math.round(best.confidence)+"% de confiança; melhor ângulo "+best.angle+"°). Não confie nos dados sem conferir. Tente outra foto, de frente, sem reflexo e com a etiqueta ocupando a imagem.";
-   else $("ocrStatus").textContent="Leitura concluída (melhor ângulo "+best.angle+"°, confiança aproximada "+Math.round(best.confidence)+"%). Confira nome, endereço e transportadora antes de cadastrar.";
+   else $("ocrStatus").textContent="Leitura concluída (melhor ângulo "+best.angle+"°, confiança aproximada "+Math.round(best.confidence)+"%). "+(parsed.filled.length?"Preenchi automaticamente: "+parsed.filled.join(" e ")+". Confira os campos.":"Não consegui separar nome/endereço com segurança; confira o texto reconhecido e preencha os campos manualmente.")
   }else{
    $("raw").value="";$("ocrStatus").textContent="Não foi possível reconhecer texto nesta foto. Tente uma foto mais próxima, reta, nítida e com boa iluminação.";
   }
