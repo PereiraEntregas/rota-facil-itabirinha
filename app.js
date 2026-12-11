@@ -11,31 +11,40 @@ function detectCarrier(text){
 }
 function extractLabelFields(text){
  const lines=(text||"").split(/\r?\n/).map(x=>x.replace(/[|]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
- const clean=x=>x.replace(/^(DESTINATARIO|DESTINATÁRIO|NOME)\s*:?\s*/i,"").trim();
- const isNoise=x=>/^(ORDER ID|REMETENTE|REMITENTE|CEP|BRASIL|BRAZIL|LOGGI|IMILE|TOTAL EXPRESS|AMAZON|TIKTOK SHOP|EXP|PED|VOL|TP|D2D|GIG[0-9]|A[0-9]|35280|\d{5}[- ]?\d{3}|[A-Z0-9]{8,})/i.test(x)||/^[\W\d_]+$/.test(x)||x.length<4;
+ const norm=x=>normalize(x).replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim();
+ const isEnd=x=>/^(ID|PEDIDO|ORDER ID|REMETENTE|REMITENTE|CODIGO|RASTREIO|TRACKING)\b/.test(norm(x));
+ const isNoise=x=>!x||x.length<3||/^[\W\d_]+$/.test(x)||/^(CEP|BAIRRO|DESTINATARIO|DESTINATÁRIO|REMETENTE|REMITENTE)\b/.test(norm(x));
+ const isStreet=x=>/\b(RUA|R\.|AVENIDA|AV\.|TRAVESSA|ALAMEDA|RODOVIA|ESTRADA|PRACA|PRAÇA)\b/.test(norm(x));
+ const isAddressPart=x=>isStreet(x)||/^BAIRRO\s*:/i.test(x)||/^CEP\s*:/i.test(x)||/\bITABIRINHA\b|\bMG\b/.test(norm(x));
  let name="",address=[];
- const explicit=lines.findIndex(x=>/^DESTINATARIO\s*:/i.test(x)||/^DESTINATÁRIO\s*:/i.test(x));
- if(explicit>=0){
-  const first=clean(lines[explicit]);if(first.length>3)name=first;
-  else if(lines[explicit+1]&&!isNoise(lines[explicit+1]))name=lines[explicit+1];
-  const start=first.length>3?explicit+1:explicit+2;
-  for(let i=start;i<Math.min(lines.length,start+6);i++){if(/^(REMETENTE|REMITENTE)/i.test(lines[i]))break;if(!isNoise(lines[i]))address.push(lines[i]);}
- }else{
-  let order=lines.findIndex(x=>/ORDER\s*ID/i.test(x));
-  if(order>=0){
-   for(let i=order+1;i<Math.min(lines.length,order+5);i++){
-    if(!name&&!isNoise(lines[i])&&!/AV |RUA |R\. |ALAMEDA|TRAVESSA/i.test(lines[i])){name=lines[i];continue;}
-    if(/AV |AVENIDA|RUA |R\. |ALAMEDA|TRAVESSA|RODOVIA|ESTRADA|CEP|ITABIRINHA|MG\b|CENTRO|BAIRRO/i.test(lines[i])||address.length){if(!isNoise(lines[i]))address.push(lines[i]);}
+ const dest=lines.findIndex(x=>/DESTINAT.RIO/.test(norm(x)));
+ if(dest>=0){
+   const label=lines[dest].replace(/DESTINAT.RIO/i,"").replace(/^[\s:;|—-]+/,"").trim();
+   if(label.length>3&&!/^(ES|E|B|NOME)$/.test(norm(label))) name=label;
+   if(!name){
+     for(let i=dest+1;i<Math.min(lines.length,dest+4);i++){
+       if(isEnd(lines[i]))break;
+       if(!isNoise(lines[i])&&!isAddressPart(lines[i])){name=lines[i];break;}
+     }
    }
-  }
+   for(let i=dest+1;i<Math.min(lines.length,dest+12);i++){
+     const line=lines[i];
+     if(isEnd(line))break;
+     if(isAddressPart(line)&&!isNoise(line))address.push(line);
+   }
  }
  if(!name){
-  const ix=lines.findIndex(x=>/^(TO|PARA|DEST)\s*:/i.test(x));
-  if(ix>=0&&lines[ix+1]&&!isNoise(lines[ix+1]))name=lines[ix+1];
+   const order=lines.findIndex(x=>/ORDER\s*ID/.test(norm(x)));
+   if(order>=0){
+     for(let i=order+1;i<Math.min(lines.length,order+7);i++){
+       if(isEnd(lines[i]))break;
+       if(!name&&!isNoise(lines[i])&&!isAddressPart(lines[i]))name=lines[i];
+       if(isAddressPart(lines[i]))address.push(lines[i]);
+     }
+   }
  }
- address=address.filter((x,i,a)=>a.indexOf(x)===i&&!/^DESTINATARIO/i.test(x));
- if(address.length)return {name,address:address.join(", ").replace(/\s*,\s*/g,", ")};
- return {name,address:""};
+ address=address.filter((x,i,a)=>a.findIndex(y=>norm(y)===norm(x))===i);
+ return {name,address:address.join(", ")};
 }
 function fillFieldsFromOCR(text){
  const data=extractLabelFields(text);let filled=[];
