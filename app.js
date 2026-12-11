@@ -10,55 +10,46 @@ function detectCarrier(text){
  return "Não identificada";
 }
 function extractLabelFields(text){
- const raw=(text||"").replace(/\r/g,"\n");
- const lines=raw.split(/\n+/).map(x=>x.replace(/[|]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
+ const lines=(text||"").replace(/\r/g,"\n").split(/\n+/).map(x=>x.replace(/[|]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
  const norm=x=>normalize(x).replace(/[^A-Z0-9 ]/g," ").replace(/\s+/g," ").trim();
- const hasAddress=x=>/\b(RUA|AVENIDA|AV|TRAVESSA|ALAMEDA|RODOVIA|ESTRADA|PRACA)\b/i.test(norm(x));
- const isMeta=x=>/\b(ORDER ID|PEDIDO|RASTREIO|TRACKING|REMETENTE|REMITENTE)\b/i.test(norm(x));
  const clean=x=>x.replace(/^[^A-Za-zÀ-ÿ0-9]+/,"").replace(/\s+/g," ").trim();
+ const isStreet=x=>/\b(RUA|AVENIDA|AV|TRAVESSA|ALAMEDA|RODOVIA|ESTRADA|PRACA)\b/.test(norm(x));
+ const isMeta=x=>/\b(ORDER ID|PEDIDO|RASTREIO|TRACKING|REMETENTE|REMITENTE)\b/.test(norm(x));
+ const isJunkName=x=>{const n=norm(x);return x.length<7||/^(ES|E|B|NOME|ID|DESTINATARIO|DESTINATARIO ES B)$/.test(n)||/^(CEP|BAIRRO)\b/.test(n)||/^[A-Z0-9]{1,5}$/.test(n)};
  let name="",address=[];
- // 1) Prioriza o bloco logo após DESTINATÁRIO, mesmo que o OCR acrescente letras/símbolos.
- const d=lines.findIndex(x=>/DESTINAT.RIO/i.test(norm(x)));
+ const d=lines.findIndex(x=>/DESTINAT.RIO/.test(norm(x)));
  if(d>=0){
-   let candidates=[];
    const inline=clean(lines[d].replace(/.*DESTINAT.RIO/i,""));
-   if(inline.length>3)candidates.push(inline);
-   for(let k=d+1;k<Math.min(lines.length,d+6);k++){
-     const x=clean(lines[k]);
-     if(isMeta(x))break;
-     if(x.length>3&&!hasAddress(x)&&!/^(ES|E|B|NOME)$/i.test(norm(x)))candidates.push(x);
+   if(!isJunkName(inline)&&!isStreet(inline))name=inline;
+   // O nome costuma estar imediatamente abaixo do rótulo; ignora fragmentos curtos do OCR.
+   if(!name){
+     for(let k=d+1;k<Math.min(lines.length,d+7);k++){
+       const x=clean(lines[k]);
+       if(isMeta(x))break;
+       if(!isJunkName(x)&&!isStreet(x)){name=x;break;}
+     }
    }
-   name=candidates.find(x=>!/^ID\b/i.test(norm(x))&&!/\b(CEP|BAIRRO)\b/i.test(norm(x)))||"";
    for(let k=d+1;k<Math.min(lines.length,d+14);k++){
      const x=clean(lines[k]);
      if(isMeta(x))break;
-     if(hasAddress(x)||/^BAIRRO\s*:/i.test(x)||/^CEP\s*:/i.test(x)||/\bITABIRINHA\b|\bMG\b/i.test(norm(x)))address.push(x);
+     if(isStreet(x)||/^BAIRRO\s*:/i.test(x)||/^CEP\s*:/i.test(x)||/\bITABIRINHA\b|\bMG\b/.test(norm(x)))address.push(x);
    }
  }
- // 2) Fallback: localiza rua e captura os componentes de endereço nas linhas seguintes.
  if(!address.length){
-   const street=lines.findIndex(hasAddress);
-   if(street>=0){
-     for(let k=street;k<Math.min(lines.length,street+8);k++){
-       const x=clean(lines[k]);
-       if(isMeta(x))break;
-       if(x.length>2&&!/^(DESTINAT.RIO|ID|PEDIDO)\b/i.test(norm(x)))address.push(x);
-     }
+   const st=lines.findIndex(isStreet);
+   if(st>=0)for(let k=st;k<Math.min(lines.length,st+8);k++){
+     const x=clean(lines[k]);if(isMeta(x))break;
+     if(x.length>2&&!/^ID\b/.test(norm(x)))address.push(x);
    }
  }
- // 3) Fallback para o formato de etiqueta com "ORDER ID" antes do nome.
  if(!name){
-   const order=lines.findIndex(x=>/ORDER\s*ID/i.test(norm(x)));
-   if(order>=0){
-     for(let k=order+1;k<Math.min(lines.length,order+7);k++){
-       const x=clean(lines[k]);
-       if(isMeta(x))break;
-       if(x.length>3&&!hasAddress(x)&&!/^(ID|CEP|BAIRRO)\b/i.test(norm(x))){name=x;break;}
-     }
+   const order=lines.findIndex(x=>/ORDER\s*ID/.test(norm(x)));
+   if(order>=0)for(let k=order+1;k<Math.min(lines.length,order+8);k++){
+     const x=clean(lines[k]);if(isMeta(x))break;
+     if(!isJunkName(x)&&!isStreet(x)){name=x;break;}
    }
  }
- // Remove duplicatas e dados de identificação que não são endereço.
- address=address.filter((x,k,arr)=>arr.findIndex(y=>norm(y)===norm(x))===k&&!/^ID\b/i.test(norm(x)));
+ address=address.filter((x,k,arr)=>arr.findIndex(y=>norm(y)===norm(x))===k&&!/^ID\b/.test(norm(x)));
  return {name,address:address.join(", ")};
 }
 function fillFieldsFromOCR(text){
