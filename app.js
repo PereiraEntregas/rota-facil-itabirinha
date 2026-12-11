@@ -117,7 +117,12 @@ $("ocr").onclick=async()=>{
  }catch(err){console.error(err);$("ocrStatus").textContent="O OCR encontrou um erro ao processar a imagem. Tente novamente com outra foto ou digite o texto manualmente."}
  finally{$("ocr").disabled=false}
 };
-$("raw").addEventListener("input",updateCarrierDetection);
+$("raw").addEventListener("input",()=>{
+ updateCarrierDetection();
+ const parsed=fillFieldsFromOCR($("raw").value);
+ if(parsed.filled.length)$("ocrStatus").textContent="Campos preenchidos a partir do texto: "+parsed.filled.join(" e ")+". Confira antes de cadastrar.";
+});
+
 $("raw").addEventListener("dblclick",()=>{$("address").value=$("raw").value});
 $("add").onclick=()=>{const address=$("address").value.trim();if(!address){alert("Confira e digite o endereço do destinatário.");return}
  items.push({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name:$("recipient").value.trim(),address,carrier:$("carrier").value,note:$("note").value.trim(),done:false,created:Date.now()});
