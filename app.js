@@ -26,11 +26,27 @@ function extractLabelFields(text){
  }
  const st=lines.findIndex(isStreet);
  if(st>=0){
-   for(let k=st;k<Math.min(lines.length,st+10);k++){
+   const end=Math.min(lines.length,st+10);
+   const collected=[];
+   for(let k=st;k<end;k++){
      const v=lines[k].replace(/^[^A-Za-zÀ-ÿ0-9]+/,"").trim();
      if(isMeta(v))break;
-     if(v&&!/^ID\b/i.test(norm(v)))address.push(v);
+     if(v&&!/^ID\b/i.test(norm(v)))collected.push(v);
    }
+   // Algumas etiquetas dividem o número da casa em linhas separadas (ex.: "4" + "63").
+   // Se a linha da rua ainda não tiver número, junta fragmentos numéricos curtos logo abaixo.
+   const streetIndex=collected.findIndex(isStreet);
+   if(streetIndex>=0 && !/\d\s*$/.test(collected[streetIndex])){
+     let j=streetIndex+1,parts="";
+     while(j<collected.length && /^\d{1,3}$/.test(norm(collected[j]).replace(/\s/g,"")) && parts.length<5){
+       parts+=norm(collected[j]).replace(/\s/g,"");j++;
+     }
+     if(parts.length>=2 && parts.length<=5){
+       collected[streetIndex]=collected[streetIndex].replace(/[\s,;.-]+$/,"")+", "+parts;
+       collected.splice(streetIndex+1,j-streetIndex-1);
+     }
+   }
+   address.push(...collected);
  }
  for(const v of lines){
    if(/^BAIRRO\s*:/i.test(v)||/^CEP\s*:/i.test(v)||/\bITABIRINHA\b|\bMG\b/.test(norm(v))){
