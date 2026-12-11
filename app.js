@@ -10,34 +10,31 @@ function detectCarrier(text){
  return "Não identificada";
 }
 function extractLabelFields(text){
- const lines=(text||"").split(/\\r?\\n/).map(x=>x.replace(/[|]/g," ").replace(/\\s+/g," ").trim()).filter(Boolean);
- const clean=x=>x.replace(/^(DESTINATARIO|DESTINATÁRIO|NOME)\\s*:?\\s*/i,"").trim();
- const isNoise=x=>/^(ORDER ID|REMETENTE|REMITENTE|CEP|BRASIL|BRAZIL|LOGGI|IMILE|TOTAL EXPRESS|AMAZON|TIKTOK SHOP|EXP|PED|VOL|TP|D2D|GIG[0-9]|A[0-9]|35280|\\d{5}[- ]?\\d{3}|[A-Z0-9]{8,})/i.test(x)||/^[\\W\\d_]+$/.test(x)||x.length<4;
+ const lines=(text||"").split(/\r?\n/).map(x=>x.replace(/[|]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
+ const clean=x=>x.replace(/^(DESTINATARIO|DESTINATÁRIO|NOME)\s*:?\s*/i,"").trim();
+ const isNoise=x=>/^(ORDER ID|REMETENTE|REMITENTE|CEP|BRASIL|BRAZIL|LOGGI|IMILE|TOTAL EXPRESS|AMAZON|TIKTOK SHOP|EXP|PED|VOL|TP|D2D|GIG[0-9]|A[0-9]|35280|\d{5}[- ]?\d{3}|[A-Z0-9]{8,})/i.test(x)||/^[\W\d_]+$/.test(x)||x.length<4;
  let name="",address=[];
- const explicit=lines.findIndex(x=>/^DESTINATARIO\\s*:/i.test(x)||/^DESTINATÁRIO\\s*:/i.test(x));
+ const explicit=lines.findIndex(x=>/^DESTINATARIO\s*:/i.test(x)||/^DESTINATÁRIO\s*:/i.test(x));
  if(explicit>=0){
   const first=clean(lines[explicit]);if(first.length>3)name=first;
   else if(lines[explicit+1]&&!isNoise(lines[explicit+1]))name=lines[explicit+1];
   const start=first.length>3?explicit+1:explicit+2;
   for(let i=start;i<Math.min(lines.length,start+6);i++){if(/^(REMETENTE|REMITENTE)/i.test(lines[i]))break;if(!isNoise(lines[i]))address.push(lines[i]);}
  }else{
-  let order=lines.findIndex(x=>/ORDER\\s*ID/i.test(x));
+  let order=lines.findIndex(x=>/ORDER\s*ID/i.test(x));
   if(order>=0){
    for(let i=order+1;i<Math.min(lines.length,order+5);i++){
-    if(!name&&!isNoise(lines[i])&&!/AV |RUA |R\\. |ALAMEDA|TRAVESSA/i.test(lines[i])){name=lines[i];continue;}
-    if(/AV |AVENIDA|RUA |R\\. |ALAMEDA|TRAVESSA|RODOVIA|ESTRADA|CEP|ITABIRINHA|MG\\b|CENTRO|BAIRRO/i.test(lines[i])||address.length){if(!isNoise(lines[i]))address.push(lines[i]);}
+    if(!name&&!isNoise(lines[i])&&!/AV |RUA |R\. |ALAMEDA|TRAVESSA/i.test(lines[i])){name=lines[i];continue;}
+    if(/AV |AVENIDA|RUA |R\. |ALAMEDA|TRAVESSA|RODOVIA|ESTRADA|CEP|ITABIRINHA|MG\b|CENTRO|BAIRRO/i.test(lines[i])||address.length){if(!isNoise(lines[i]))address.push(lines[i]);}
    }
   }
  }
  if(!name){
-  const ix=lines.findIndex(x=>/^(TO|PARA|DEST)\\s*:/i.test(x));
+  const ix=lines.findIndex(x=>/^(TO|PARA|DEST)\s*:/i.test(x));
   if(ix>=0&&lines[ix+1]&&!isNoise(lines[ix+1]))name=lines[ix+1];
  }
  address=address.filter((x,i,a)=>a.indexOf(x)===i&&!/^DESTINATARIO/i.test(x));
- if(address.length){
-  const combined=address.join(", ").replace(/\\s*,\\s*/g,", ");
-  return {name,address:combined};
- }
+ if(address.length)return {name,address:address.join(", ").replace(/\s*,\s*/g,", ")};
  return {name,address:""};
 }
 function fillFieldsFromOCR(text){
